@@ -1,7 +1,7 @@
 ---
 title: "Biomass_speciesFactorial Manual"
 subtitle: "v.1.1.0.9000"
-date: "Last updated: 2026-11-25"
+date: "Last updated: 2026-12-02"
 output:
   bookdown::html_document2:
     toc: true
@@ -16,8 +16,6 @@ bibliography: citations/references_Biomass_speciesFactorial.bib
 link-citations: true
 always_allow_html: true
 ---
-
-# Biomass_speciesFactorial Module
 
 <!-- the following are text references used in captions for LaTeX compatibility -->
 (ref:Biomass-speciesFactorial) *Biomass_speciesFactorial*
@@ -36,11 +34,15 @@ Eliot McIntire <eliot.mcintire@nrcan-rncan.gc.ca> [aut], Alex M. Chubaty <achuba
 
 ## Module Overview
 
-### Module summary
+### Module summary {#bsppfact-summary}
 
 Create and run a factorial simulation experiment for LANDIS-II-like species traits.
 
-### Module inputs and parameters
+Each combination of the traits in `argsForFactorial` (by default `growthcurve`, `mortalityshape`, `longevity` and `mANPPproportion`) is a "species".
+These species are simulated with *Biomass_core*, growing alone or in pairs in a pixel, without seed dispersal, and the resulting cohort biomasses are saved.
+*Biomass_speciesParameters* compares these theoretical growth curves to growth curves from permanent sample plot data, to calibrate the species traits used by *Biomass_core*.
+
+### Module inputs and parameters {#bsppfact-inputs-params}
 
 Table \@ref(tab:moduleInputs-Biomass-speciesFactorial) shows the full list of module inputs.
 
@@ -59,6 +61,18 @@ Table \@ref(tab:moduleInputs-Biomass-speciesFactorial) shows the full list of mo
    <td style="text-align:left;"> argsForFactorial </td>
    <td style="text-align:left;"> list </td>
    <td style="text-align:left;"> A named list of parameters in the species table, with the range of values they each should take. Internally, this module will run `expand.grid` on these, then will take the 'upper triangle' of the array, including the diagonal. </td>
+   <td style="text-align:left;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> speciesEcoregion </td>
+   <td style="text-align:left;"> data.table </td>
+   <td style="text-align:left;"> Optional. `speciesEcoregion` table from `Biomass_borealDataPrep`, with a `maxB` column. Used to set `maxBInFactorial` to the mean `maxB` when that parameter is `NA`. </td>
+   <td style="text-align:left;"> NA </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;"> species </td>
+   <td style="text-align:left;"> data.table </td>
+   <td style="text-align:left;"> Optional. Invariant species traits table from `Biomass_borealDataPrep`, with a `longevity` column. If supplied (and `P(sim)$longevityFromSpecies` is `TRUE`), the factorial uses the longevities of these species. </td>
    <td style="text-align:left;"> NA </td>
   </tr>
 </tbody>
@@ -154,6 +168,15 @@ Summary of user-visible parameters (Table \@ref(tab:moduleParams-Biomass-species
    <td style="text-align:left;"> TRUE </td>
   </tr>
   <tr>
+   <td style="text-align:left;"> longevityFromSpecies </td>
+   <td style="text-align:left;"> logical </td>
+   <td style="text-align:left;"> TRUE </td>
+   <td style="text-align:left;"> NA </td>
+   <td style="text-align:left;"> NA </td>
+   <td style="text-align:left;"> If `TRUE` and the `species` input is available, the `longevity` values of `argsForFactorial` are replaced by the (unique) longevities of `species`, so that every species is simulated with exactly its own `longevity`, instead of with the nearest values of a fixed grid. If `FALSE` or `species` is absent, `argsForFactorial$longevity` is used. </td>
+   <td style="text-align:left;"> TRUE </td>
+  </tr>
+  <tr>
    <td style="text-align:left;"> initialB </td>
    <td style="text-align:left;"> numeric </td>
    <td style="text-align:left;"> 10 </td>
@@ -165,10 +188,10 @@ Summary of user-visible parameters (Table \@ref(tab:moduleParams-Biomass-species
   <tr>
    <td style="text-align:left;"> maxBInFactorial </td>
    <td style="text-align:left;"> integer </td>
-   <td style="text-align:left;"> 5000 </td>
    <td style="text-align:left;"> NA </td>
    <td style="text-align:left;"> NA </td>
-   <td style="text-align:left;"> The arbitrary maximum biomass for the factorial simulations. This is a per-species maximum within a pixel. </td>
+   <td style="text-align:left;"> NA </td>
+   <td style="text-align:left;"> The maximum biomass for the factorial simulations. A single value, used as `maxB` for every species (the cap on one species' biomass in a pixel). If `NA`, the mean `maxB` of the `speciesEcoregion` input is used (rounded), which reduces bias relative to an arbitrary value; if that input is unavailable, the fallback is 5000. </td>
    <td style="text-align:left;"> TRUE </td>
   </tr>
   <tr>
@@ -201,8 +224,26 @@ Summary of user-visible parameters (Table \@ref(tab:moduleParams-Biomass-species
 </tbody>
 </table>
 
-### Events
+### Events {#bsppfact-events}
 
+The module has three events, which all happen at the start of the simulation:
+
+1.  `init` -- builds the factorial table of species traits from `argsForFactorial`.
+    If `argsForFactorial` is not supplied, it uses one of three default designs, chosen with `factorialSize` (`"small"`, `"medium"` or `"large"`).
+    Species are combined so that each pixel group has one species (`cohortsPerPixel = 1`) or a pair of species (`cohortsPerPixel = 2`).
+    Then:
+    -   if `runExperiment = TRUE`, it runs *Biomass_core* for as many years as the largest `longevity`, with no seeding and with `maxBInFactorial` as the maximum biomass of every species.
+        *Biomass_core* is downloaded from its `development` branch, unless it is already in the project's module folder.
+        `cohortData` is saved every 10 years, in a folder named `factorial_<digest>` in the `inputPath`, where `<digest>` identifies the factorial design.
+    -   if `readExperimentFiles = TRUE`, it reads all the saved `cohortData` files into one table.
+        This can be done without re-running the experiment (`runExperiment = FALSE`) if the files already exist.
+
+    Both steps are cached, so re-running the module with the same design does not repeat them.
+    `init` also stops if `initialB` is not greater than `minCohortBiomass`, as all cohorts would be removed.
+
+2.  `plot` -- see [Plotting](#bsppfact-plotting).
+
+3.  `save` -- see [Saving](#bsppfact-saving).
 
 
 <div class="figure">
@@ -222,17 +263,32 @@ Table \@ref(tab:eventObjects-Biomass-speciesFactorial) lists, for each object, t
   </tr>
  </thead>
 <tbody>
-  <tr grouplength="1"><td colspan="3" style="border-bottom: 1px solid;"><strong>Inputs</strong></td></tr>
+  <tr grouplength="3"><td colspan="3" style="border-bottom: 1px solid;"><strong>Inputs</strong></td></tr>
 <tr>
    <td style="text-align:left;padding-left: 2em;" indentlevel="1"> argsForFactorial </td>
-   <td style="text-align:left;"> .inputObjects (default) </td>
+   <td style="text-align:left;"> .inputObjects (default), init: Init() </td>
+   <td style="text-align:left;">  </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;padding-left: 2em;" indentlevel="1"> species </td>
+   <td style="text-align:left;">  </td>
    <td style="text-align:left;"> init: Init() </td>
   </tr>
-  <tr grouplength="3"><td colspan="3" style="border-bottom: 1px solid;"><strong>Outputs</strong></td></tr>
+  <tr>
+   <td style="text-align:left;padding-left: 2em;" indentlevel="1"> speciesEcoregion </td>
+   <td style="text-align:left;">  </td>
+   <td style="text-align:left;"> init: Init() </td>
+  </tr>
+  <tr grouplength="4"><td colspan="3" style="border-bottom: 1px solid;"><strong>Outputs</strong></td></tr>
 <tr>
    <td style="text-align:left;padding-left: 2em;" indentlevel="1"> factorialOutputs </td>
    <td style="text-align:left;"> init: Init() </td>
    <td style="text-align:left;"> init (own code) </td>
+  </tr>
+  <tr>
+   <td style="text-align:left;padding-left: 2em;" indentlevel="1"> meanEcoMaxB </td>
+   <td style="text-align:left;"> init: Init() </td>
+   <td style="text-align:left;">  </td>
   </tr>
   <tr>
    <td style="text-align:left;padding-left: 2em;" indentlevel="1"> cohortDataFactorial_path </td>
@@ -280,17 +336,26 @@ once, at start
 
 ![](figures/Biomass_speciesFactorial_io_save.png){width=100%}
 
-### Plotting
+`plot` and `save` are scheduled with a negative priority, so they run right after `init` and before the `init` events of other modules, such as *Biomass_speciesParameters*.
 
-<!-- TODO -->
-Write what is plotted.
+### Plotting {#bsppfact-plotting}
 
-### Saving
+At `.plotInitialTime`, the module plots the biomass of each species against age, for 64 randomly chosen pixel groups (one panel per pixel group).
+The panel titles give the traits of each species: longevity (`l`), `growthcurve` (`g`), `mortalityshape` (`m`) and `mANPPproportion` (`p`).
+The figure is shown on screen or saved as a file named `cohortFactorial_<date and time>`, depending on `.plots`.
 
-<!-- TODO -->
-Write what is saved.
+### Saving {#bsppfact-saving}
 
-### Module outputs
+The `save` event writes two tables as feather files, which can be read with `arrow::open_dataset(path, format = "feather")`:
+
+-   `speciesTableFactorial_<digest>.df` -- the species traits table of all the factorial species;
+-   `cohortDataFactorial_<digest>.df` -- the `cohortData` of all simulated years (only if `readExperimentFiles = TRUE`).
+
+These tables are large (around 1.5 GB), so they are written once.
+If the option `reproducible.destinationPathShared` is set, they are written there and hard linked into the `outputPath`; otherwise they are written to the `outputPath`.
+Their paths are the module outputs `speciesTableFactorial_path` and `cohortDataFactorial_path`, which are used by *Biomass_speciesParameters*.
+
+### Module outputs {#bsppfact-outputs}
 
 Description of the module outputs (Table \@ref(tab:moduleOutputs-Biomass-speciesFactorial)).
 
@@ -310,6 +375,11 @@ Description of the module outputs (Table \@ref(tab:moduleOutputs-Biomass-species
    <td style="text-align:left;"> Path where the `cohortDataFactorial` object is written as an `arrow` dataset. This dataset is a large `cohortData` table ( sensu `Biomass_core`) columns necessary for running `Biomass_core` (e.g., `longevity`, `growthcurve`, `mortalityshape`, etc.). It will have unique species for unique combination of the `argsForFactorial`, and a fixed value for all other species traits. Currently, these are set to defaults internally. </td>
   </tr>
   <tr>
+   <td style="text-align:left;"> meanEcoMaxB </td>
+   <td style="text-align:left;"> integer </td>
+   <td style="text-align:left;"> Mean `maxB` of `speciesEcoregion` (5000 if unavailable). Used as `maxBInFactorial` when that parameter is `NA`; `Biomass_speciesParameters` uses it in the same way. </td>
+  </tr>
+  <tr>
    <td style="text-align:left;"> factorialOutputs </td>
    <td style="text-align:left;"> data.table </td>
    <td style="text-align:left;"> A data.table of the `outputs(sim)` that is used during the factorial. This will give the file names of all the `cohortData` files that were produced. </td>
@@ -322,123 +392,38 @@ Description of the module outputs (Table \@ref(tab:moduleOutputs-Biomass-species
 </tbody>
 </table>
 
-## Usage
+## Usage {#bsppfact-example}
 
-<!-- TODO: updates and testing needed -->
-
-:::{.rmdwarning}
-⚠️ this section is very out of date and is unlikely to work ⚠️
-:::
+A small factorial design, run on its own:
 
 
 ``` r
-## This script is for running the species traits factorial design.
-## It requires a version of Biomass_core that is .gitignored:
-##  - the version had many changes to accommodate the 'no regeneration' scenario;
-## - many of the other changes have been subsequently incorporated into Biomass_core, so it may work with a newer version
-options(
-  reproducible.cacheSaveFormat = "qs2",
-  reproducible.showSimilar = TRUE,
-  reproducible.showSimilarDepth = 5,
-  reproducible.useMemoise = FALSE,
-  spades.moduleCodeChecks = FALSE,
-  spades.recoveryMode = FALSE
-)
-
-## Packages
-if (!require("Require")) {
-  install.packages("Require")
-  require("Require")
-}
-Require("PredictiveEcology/SpaDES.install", upgrade = FALSE)
-installSpaDES()
-Require(
-  c("PredictiveEcology/SpaDES.core@development (== 1.0.9.9004)", "reproducible"),
-  upgrade = FALSE
-)
-
-## Modules
-setPaths(
-  rasterPath = tempdir(),
-  cachePath = file.path(tempdir(), "Cache"),
-  modulePath = file.path("modules"),
-  inputPath = file.path(getwd(), "inputs"),
-  outputPath = file.path(getwd(), "outputs")
-)
-
-moduleNameAndBranch <- c("Biomass_speciesParameters@EliotTweaks", "Biomass_speciesFactorial@main")
-lapply(moduleNameAndBranch, function(modName) {
-  Cache(getModule, file.path("PredictiveEcology", modName), overwrite = TRUE)
-})
-modules <- gsub("@.+", "", moduleNameAndBranch)
-modules <- c("Biomass_speciesFactorial", modules)
-
-outputs <- data.frame(expand.grid(
-  objectName = c("species", "speciesEcoregion"),
-  saveTime = 0,
-  eventPriority = 10,
-  fun = "qs2::qs_save",
-  stringsAsFactors = FALSE
-))
-
-## Slow and large :
-## -- longevity 600 would be too big, use 400;
-objects <- list(
-  argsForFactorial = list(
-    cohortsPerPixel = 1:2,
-    growthcurve = seq(0.65, 0.85, 0.02),
-    mortalityshape = seq(20, 25, 1),
-    longevity = seq(125, 400, 25),
-    mANPPproportion = seq(3.5, 6, 0.25)
-  )
-)
-
-## Fast
-objects <- list(
-  argsForFactorial = list(
-    cohortsPerPixel = 1:2,
-    growthcurve = seq(0.65, 0.85, 0.1),
-    mortalityshape = seq(20, 25, 5),
-    longevity = seq(125, 600, 100),
-    mANPPproportion = seq(3.5, 6, 1)
-  )
-)
-## Medium
-objects <- list(
-  argsForFactorial = list(
-    cohortsPerPixel = 1:2,
-    growthcurve = seq(0.65, 0.85, 0.02),
-    mortalityshape = seq(20, 25, 2),
-    longevity = seq(125, 600, 50),
-    mANPPproportion = seq(3.5, 6, 0.3)
-  )
-)
-
-simOut <- simInitAndSpades(
+out <- SpaDES.project::setupProject(
+  modules = "PredictiveEcology/Biomass_speciesFactorial@development",
   times = list(start = 0, end = 0),
-  modules = modules,
   params = list(
-    Biomass_speciesFactorial = list(.plots = NA, runExperiment = TRUE),
-    Biomass_speciesParameters = list(.plots = "pdf")
-  ),
-  outputs = outputs,
-  objects = objects,
-  debug = 1
+    Biomass_speciesFactorial = list(factorialSize = "small", .plots = "png")
+  )
 )
+sim <- SpaDES.core::simInitAndSpades2(out)
+
+## the factorial species traits table
+speciesTableFactorial <- arrow::open_dataset(sim$speciesTableFactorial_path, format = "feather")
 ```
 
+In a project that also uses *Biomass_speciesParameters* (e.g. with the other LandR Biomass modules), *Biomass_speciesFactorial* runs before it and passes it the paths of the two tables, so only `"PredictiveEcology/Biomass_speciesFactorial@development"` needs to be added to `modules`.
 
-### Links to other modules
+### Links to other modules {#bsppfact-links-modules}
 
 - <https://github.com/PredictiveEcology/Biomass_speciesData>;
-- <https://github.com/PredictiveEcology/Biomass_speciesParameterization>;
+- <https://github.com/PredictiveEcology/Biomass_speciesParameters>;
 - <https://github.com/PredictiveEcology/Biomass_borealDataPrep>;
 - <https://github.com/PredictiveEcology/Biomass_core>;
 
-### Getting help
+### Getting help {#bsppfact-help}
 
 - <https://github.com/PredictiveEcology/Biomass_speciesFactorial/issues>
 
-## References
+## References {#bsppfact-refs}
 
 <!-- autogenerated from bibligraphy -->
