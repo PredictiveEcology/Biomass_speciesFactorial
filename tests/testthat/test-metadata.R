@@ -17,7 +17,9 @@ test_that("inputs are the expected names and classes", {
   inputs <- stats::setNames(md$inputObjects$objectClass, md$inputObjects$objectName)
   expect_identical(
     inputs[order(names(inputs))],
-    c(argsForFactorial = "list")
+    c(argsForFactorial = "list",
+      species          = "data.table",
+      speciesEcoregion = "data.table")
   )
 })
 
@@ -28,6 +30,7 @@ test_that("outputs are the expected names and classes", {
     outputs[order(names(outputs))],
     c(cohortDataFactorial_path   = "fs_path",
       factorialOutputs           = "data.table",
+      meanEcoMaxB                = "integer",
       speciesTableFactorial_path = "fs_path")
   )
 })
@@ -38,7 +41,7 @@ test_that("parameters are the expected names", {
     sort(md$parameters$paramName),
     sort(c(".plotInitialTime", ".plotInterval", ".plots", ".saveInitialTime",
            ".saveInterval", ".seed", ".useCache", "factorialSize", "initialB",
-           "maxBInFactorial", "minCohortBiomass", "readExperimentFiles",
+           "longevityFromSpecies", "maxBInFactorial", "minCohortBiomass", "readExperimentFiles",
            "runExperiment"))
   )
 })
