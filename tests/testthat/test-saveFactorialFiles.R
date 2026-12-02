@@ -75,6 +75,15 @@ test_that("a missing cohortData table is not written, so a later run still write
   expect_equal(nrow(cd), nrow(cohortData))
 })
 
+test_that("the maxB used in the factorial is saved beside the tables", {
+  scratch <- withr::local_tempdir()
+  withr::local_options(reproducible.destinationPathShared = NULL, reproducible.inputPaths = NULL)
+  out <- file.path(scratch, "outputs")
+  res <- saveFactorialFiles(cohortData, speciesTable, dig = "abc", destinationPath = out, maxB = 13998L)
+  expect_identical(readRDS(res[["maxB"]]), 13998L)
+  expect_identical(basename(res[["maxB"]]), "maxBFactorial_abc.rds")
+})
+
 test_that("the digest covers every parameter that defines the factorial", {
   base <- factorialDigest(list(longevity = 1:3), 10, 9, 5000L)
   expect_identical(base, factorialDigest(list(longevity = 1:3), 10, 9, 5000L))
