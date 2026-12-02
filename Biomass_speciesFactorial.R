@@ -56,7 +56,7 @@ defineModule(sim, list(
                           "Must be greater than `P(sim)$minCohortBiomass`")),
     defineParameter("maxBInFactorial", "integer", NA_integer_, NA, NA,
                     paste("The maximum biomass for the factorial simulations.",
-                          "This is a per-species maximum within a pixel.",
+                          "A single value, used as `maxB` for every species (the cap on one species' biomass in a pixel).",
                           "If `NA`, the mean `maxB` of the `speciesEcoregion` input is used (rounded), which",
                           "reduces bias relative to an arbitrary value; if that input is unavailable,",
                           "the fallback is 5000.")),
