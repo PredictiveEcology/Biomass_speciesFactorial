@@ -10,6 +10,7 @@ defineModule(sim, list(
     person(c("Alex", "M."), "Chubaty", email = "achubaty@for-cast.ca", role = "ctb")
   ),
   childModules = character(0),
+  loadOrder = list(after = "Biomass_borealDataPrep"), # it needs the `species` it creates
   version = list(Biomass_speciesFactorial = "1.1.0.9000"),
   timeframe = as.POSIXlt(c(NA, NA)),
   timeunit = "year",
@@ -43,14 +44,22 @@ defineModule(sim, list(
                           "specify either 'small', 'medium' or 'large' to take default ones that",
                           "have different numbers of factorial combinations.",
                           "Smaller is faster and uses less RAM; larger is slower and uses more RAM.")),
+    defineParameter("longevityFromSpecies", "logical", TRUE, NA, NA,
+                    paste("If `TRUE` and the `species` input is available, the `longevity` values of",
+                          "`argsForFactorial` are replaced by the (unique) longevities of `species`, so that every",
+                          "species is simulated with exactly its own `longevity`, instead of with the nearest values",
+                          "of a fixed grid. If `FALSE` or `species` is absent, `argsForFactorial$longevity` is used.")),
     defineParameter("initialB", "numeric", 10, 1, NA,
                     paste("initial cohort biomass at `age = 1`.",
                           "If `NA`, each cohort starts at its species' `maxANPP`, as a new cohort on",
                           "bare ground does in LANDIS-II Biomass Succession and in `Biomass_core`.",
                           "Must be greater than `P(sim)$minCohortBiomass`")),
-    defineParameter("maxBInFactorial", "integer", 5000L, NA, NA,
-                    paste("The arbitrary maximum biomass for the factorial simulations.",
-                          "This is a per-species maximum within a pixel.")),
+    defineParameter("maxBInFactorial", "integer", NA_integer_, NA, NA,
+                    paste("The maximum biomass for the factorial simulations.",
+                          "A single value, used as `maxB` for every species (the cap on one species' biomass in a pixel).",
+                          "If `NA`, the mean `maxB` of the `speciesEcoregion` input is used (rounded), which",
+                          "reduces bias relative to an arbitrary value; if that input is unavailable,",
+                          "the fallback is 5000.")),
     defineParameter("minCohortBiomass", "numeric", 9, NA, NA,
                     paste("The smallest amount of biomass before a cohort is removed from a simulation.",
                     "Barring removal via this parameter, cohorts can persist with B = 1 until age = longevity.")),
@@ -69,6 +78,15 @@ defineModule(sim, list(
                    "they each should take. Internally, this module will run `expand.grid` on these,",
                    "then will take the 'upper triangle' of the array, including the diagonal."
                  ),
+                 sourceURL = NA),
+    expectsInput("speciesEcoregion", "data.table",
+                 desc = paste("Optional. `speciesEcoregion` table from `Biomass_borealDataPrep`, with a `maxB` column.",
+                              "Used to set `maxBInFactorial` to the mean `maxB` when that parameter is `NA`."),
+                 sourceURL = NA),
+    expectsInput("species", "data.table",
+                 desc = paste("Optional. Invariant species traits table from `Biomass_borealDataPrep`, with a `longevity`",
+                              "column. If supplied (and `P(sim)$longevityFromSpecies` is `TRUE`), the factorial uses",
+                              "the longevities of these species."),
                  sourceURL = NA)
   ),
   outputObjects = bindrows(
@@ -83,6 +101,9 @@ defineModule(sim, list(
                     "Currently, these are set to defaults internally."
                   )
     ),
+    createsOutput("meanEcoMaxB", "integer",
+                  desc = paste("Mean `maxB` of `speciesEcoregion` (5000 if unavailable). Used as `maxBInFactorial`",
+                               "when that parameter is `NA`; `Biomass_speciesParameters` uses it in the same way.")),
     createsOutput("factorialOutputs", "data.table",
                   desc = paste(
                     "A data.table of the `outputs(sim)` that is used during the factorial.",
@@ -120,7 +141,7 @@ doEvent.Biomass_speciesFactorial <- function(sim, eventTime, eventType) {
           modules = modules(sim),
           minCohortB = P(sim)$minCohortBiomass,
           initialB = P(sim)$initialB,
-          maxBInFactorial = P(sim)$maxBInFactorial,
+          maxBInFactorial = mod$maxBInFactorial,
           factorialOutputs = sim$factorialOutputs,
           knownDigest = mod$dig
         ) |>
@@ -178,6 +199,16 @@ Init <- function(sim) {
     }
   }
 
+  if (isTRUE(P(sim)$longevityFromSpecies) && suppliedElsewhere("species", sim)) {
+    sim$argsForFactorial$longevity <- speciesLongevities(sim$species)
+    message("Biomass_speciesFactorial: factorial `longevity` set to those of `species`: ",
+            paste(sim$argsForFactorial$longevity, collapse = ", "))
+  }
+
+  sim$meanEcoMaxB <- meanEcoMaxB(sim$speciesEcoregion)
+  mod$maxBInFactorial <- if (is.na(P(sim)$maxBInFactorial)) sim$meanEcoMaxB else as.integer(P(sim)$maxBInFactorial)
+  message("Biomass_speciesFactorial: using maxBInFactorial = ", mod$maxBInFactorial)
+
   ## The goal of this Init is to get the list of files so that we can "skip" the main runExperiment event
   ##   if desired. We will still have the list of files that would be created.
   endTime <- max(sim$argsForFactorial$longevity)
@@ -185,7 +216,7 @@ Init <- function(sim) {
 
   message("Setting up factorial combinations of species traits, and associated initial cohortData table")
   mod$dig <- factorialDigest(sim$argsForFactorial, P(sim)$initialB,
-                             P(sim)$minCohortBiomass, P(sim)$maxBInFactorial)
+                             P(sim)$minCohortBiomass, mod$maxBInFactorial)
   mod$pathsOrig <- paths(sim) ## TODO: confirm this
   on.exit({
     suppressMessages(do.call(setPaths, mod$pathsOrig))
@@ -205,6 +236,15 @@ Init <- function(sim) {
   mod$speciesTableFactorial <- speciesTable
 
   return(invisible(sim))
+}
+
+## Mean `maxB` of `speciesEcoregion`, or 5000 if it is unavailable
+meanEcoMaxB <- function(speciesEcoregion = NULL, fallback = 5000L) {
+  if (!is.null(speciesEcoregion) && NROW(speciesEcoregion) > 0 && "maxB" %in% names(speciesEcoregion)) {
+    m <- mean(speciesEcoregion$maxB, na.rm = TRUE)
+    if (is.finite(m) && m > 0) return(as.integer(round(m)))
+  }
+  as.integer(fallback)
 }
 
 factorialOutputs <- function(times, paths) {
