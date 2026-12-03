@@ -1,7 +1,7 @@
 ---
 title: "Biomass_speciesFactorial Manual"
 subtitle: "v.1.1.0.9000"
-date: "Last updated: 2026-12-02"
+date: "Last updated: 2026-12-03"
 output:
   bookdown::html_document2:
     toc: true
