@@ -166,7 +166,8 @@ doEvent.Biomass_speciesFactorial <- function(sim, eventTime, eventType) {
       ## One copy in reproducible.destinationPathShared (if set); this run's outputPath gets hard links.
       ## With readExperimentFiles = FALSE there is no cohortData table, so it is not saved and has no path.
       files <- saveFactorialFiles(
-        mod$cohortDataFactorial, mod$speciesTableFactorial, dig = mod$dig, destinationPath = outputPath(sim)
+        mod$cohortDataFactorial, mod$speciesTableFactorial, dig = mod$dig, destinationPath = outputPath(sim),
+        maxB = mod$maxBInFactorial
       )
       if ("cohortData" %in% names(files)) {
         sim$cohortDataFactorial_path <- fs::as_fs_path(files[["cohortData"]])
@@ -278,20 +279,24 @@ factorialDigest <- function(argsForFactorial, initialB, minCohortBiomass, maxBIn
 #' `reproducible.destinationPathShared` is set, it writes there once and hard links the file
 #' into `destinationPath`; otherwise it writes into `destinationPath`.
 #' Each table is one feather file, which `arrow::open_dataset(path, format = "feather")` reads.
+#' The `maxB` used in the factorial is saved beside them in a small `.rds` file, so a project that reuses
+#' the tables (e.g., `Biomass_speciesParameters`) can find it without running this module.
 #' A `NULL` table is not written: an empty file under the digest would be reused, and the real
 #' table never written.
 #'
 #' @param cohortData,speciesTable data.frames to save, or `NULL` to skip one.
+#' @param maxB the `maxB` value used in the factorial, or `NULL` to skip it.
 #' @param dig The module's digest of everything that defines the factorial; part of the file names.
 #' @param destinationPath Directory that receives the (linked) files.
 #'
-#' @return Named character vector (`cohortData`, `speciesTable`) of the file paths in `destinationPath`,
-#'   for the tables that are not `NULL`.
+#' @return Named character vector (`cohortData`, `speciesTable`, `maxB`) of the file paths in
+#'   `destinationPath`, for the objects that are not `NULL`.
 #' @export
-saveFactorialFiles <- function(cohortData, speciesTable, dig, destinationPath) {
+saveFactorialFiles <- function(cohortData, speciesTable, dig, destinationPath, maxB = NULL) {
   files <- c(cohortData = paste0("cohortDataFactorial_", dig, ".df"),
-             speciesTable = paste0("speciesTableFactorial_", dig, ".df"))
-  tbls <- list(cohortData = cohortData, speciesTable = speciesTable)
+             speciesTable = paste0("speciesTableFactorial_", dig, ".df"),
+             maxB = paste0("maxBFactorial_", dig, ".rds"))
+  tbls <- list(cohortData = cohortData, speciesTable = speciesTable, maxB = maxB)
   files <- files[!vapply(tbls, is.null, logical(1))]
   vapply(names(files), function(nm) {
     ## dlFun is a quoted call: prepInputs fills targetFile and destinationPath (the shared store
@@ -309,7 +314,11 @@ saveFactorialFiles <- function(cohortData, speciesTable, dig, destinationPath) {
 ## so the arguments are forced before anything is written.
 writeFactorialFile <- function(tbl, targetFile, destinationPath) {
   force(tbl); force(targetFile); force(destinationPath)
-  arrow::write_feather(as.data.frame(tbl), file.path(destinationPath, targetFile))
+  if (tools::file_ext(targetFile) == "rds") {
+    saveRDS(tbl, file.path(destinationPath, targetFile))
+  } else {
+    arrow::write_feather(as.data.frame(tbl), file.path(destinationPath, targetFile))
+  }
   NULL ## tells prepInputs the function wrote the file itself
 }
 
