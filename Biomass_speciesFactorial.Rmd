@@ -60,9 +60,7 @@ Table \@ref(tab:moduleInputs-Biomass-speciesFactorial) shows the full list of mo
 
 ```{r moduleInputs-Biomass-speciesFactorial, echo = FALSE, eval = TRUE, message = FALSE, warning = FALSE}
 df_inputs <- SpaDES.core::moduleInputs("Biomass_speciesFactorial", "..")
-knitr::kable(df_inputs,
-             caption = "List of (ref:Biomass-speciesFactorial) input objects and their description.") |>
-  kableExtra::kable_styling(latex_options = "scale_down", full_width = TRUE)
+SpaDES.docs::moduleTable(df_inputs, caption = "List of (ref:Biomass-speciesFactorial) input objects and their description.")
 ```
 
 Summary of user-visible parameters (Table \@ref(tab:moduleParams-Biomass-speciesFactorial))
@@ -70,8 +68,7 @@ Summary of user-visible parameters (Table \@ref(tab:moduleParams-Biomass-species
 
 ```{r moduleParams-Biomass-speciesFactorial, echo = FALSE, eval = TRUE, message = FALSE, warning = FALSE}
 df_params <- SpaDES.core::moduleParams("Biomass_speciesFactorial", "..")
-knitr::kable(df_params, caption = "List of (ref:Biomass-speciesFactorial) parameters and their description.") |>
-  kableExtra::kable_styling(latex_options = "scale_down", full_width = TRUE)
+SpaDES.docs::moduleTable(df_params, caption = "List of (ref:Biomass-speciesFactorial) parameters and their description.")
 ```
 
 ### Events {#bsppfact-events}
@@ -138,8 +135,7 @@ Description of the module outputs (Table \@ref(tab:moduleOutputs-Biomass-species
 
 ```{r moduleOutputs-Biomass-speciesFactorial, echo = FALSE, eval = TRUE, message = FALSE, warning = FALSE}
 df_outputs <- SpaDES.core::moduleOutputs("Biomass_speciesFactorial", "..")
-knitr::kable(df_outputs, caption = "List of (ref:Biomass-speciesFactorial) outputs and their description.") |>
-  kableExtra::kable_styling(latex_options = "scale_down", full_width = TRUE)
+SpaDES.docs::moduleTable(df_outputs, caption = "List of (ref:Biomass-speciesFactorial) outputs and their description.")
 ```
 
 ## Usage {#bsppfact-example}
