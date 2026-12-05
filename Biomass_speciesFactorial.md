@@ -1,7 +1,7 @@
 ---
 title: "Biomass_speciesFactorial Manual"
 subtitle: "v.1.1.0.9000"
-date: "Last updated: 2026-12-03"
+date: "Last updated: 2026-12-05"
 output:
   bookdown::html_document2:
     toc: true
@@ -47,7 +47,7 @@ These species are simulated with *Biomass_core*, growing alone or in pairs in a 
 Table \@ref(tab:moduleInputs-Biomass-speciesFactorial) shows the full list of module inputs.
 
 <table class="table" style="margin-left: auto; margin-right: auto;">
-<caption>(\#tab:moduleInputs-Biomass-speciesFactorial)(\#tab:moduleInputs-Biomass-speciesFactorial)List of (ref:Biomass-speciesFactorial) input objects and their description.</caption>
+<caption>(\#tab:moduleInputs-Biomass-speciesFactorial)List of (ref:Biomass-speciesFactorial) input objects and their description.</caption>
  <thead>
   <tr>
    <th style="text-align:left;"> objectName </th>
@@ -82,7 +82,7 @@ Summary of user-visible parameters (Table \@ref(tab:moduleParams-Biomass-species
 
 
 <table class="table" style="margin-left: auto; margin-right: auto;">
-<caption>(\#tab:moduleParams-Biomass-speciesFactorial)(\#tab:moduleParams-Biomass-speciesFactorial)List of (ref:Biomass-speciesFactorial) parameters and their description.</caption>
+<caption>(\#tab:moduleParams-Biomass-speciesFactorial)List of (ref:Biomass-speciesFactorial) parameters and their description.</caption>
  <thead>
   <tr>
    <th style="text-align:left;"> paramName </th>
@@ -360,7 +360,7 @@ Their paths are the module outputs `speciesTableFactorial_path` and `cohortDataF
 Description of the module outputs (Table \@ref(tab:moduleOutputs-Biomass-speciesFactorial)).
 
 <table class="table" style="margin-left: auto; margin-right: auto;">
-<caption>(\#tab:moduleOutputs-Biomass-speciesFactorial)(\#tab:moduleOutputs-Biomass-speciesFactorial)List of (ref:Biomass-speciesFactorial) outputs and their description.</caption>
+<caption>(\#tab:moduleOutputs-Biomass-speciesFactorial)List of (ref:Biomass-speciesFactorial) outputs and their description.</caption>
  <thead>
   <tr>
    <th style="text-align:left;"> objectName </th>
