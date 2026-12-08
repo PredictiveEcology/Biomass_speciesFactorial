@@ -51,9 +51,10 @@ defineModule(sim, list(
                           "of a fixed grid. If `FALSE` or `species` is absent, `argsForFactorial$longevity` is used.")),
     defineParameter("initialB", "numeric", 10, 1, NA,
                     paste("initial cohort biomass at `age = 1`.",
-                          "If `NA`, will use `maxBInFactorial / 30` akin to the",
-                          "LANDIS-II Biomass Succession default.",
-                          "Must be greater than `P(sim)$minCohortBiomass`")),
+                          "Must be a single non-`NA` value greater than `P(sim)$minCohortBiomass`.",
+                          "`NA` (start at `maxANPP`, as in *Biomass_core* and *Biomass_borealDataPrep*) is an error:",
+                          "a factorial cohort at `maxANPP` would not grow along the same trajectory as a real cohort,",
+                          "and the factorial's growth curves would be biased.")),
     defineParameter("maxBInFactorial", "integer", NA_integer_, NA, NA,
                     paste("The maximum biomass for the factorial simulations.",
                           "A single value, used as `maxB` for every species (the cap on one species' biomass in a pixel).",
@@ -193,12 +194,7 @@ doEvent.Biomass_speciesFactorial <- function(sim, eventTime, eventType) {
 #   - keep event functions short and clean, modularize by calling subroutines from section below.
 
 Init <- function(sim) {
-  if (!is.na(P(sim)$initialB)) {
-    if (P(sim)$initialB <= P(sim)$minCohortBiomass) {
-      stop("P(sim)$initialB must be greater than P(sim)$minCohortBiomass ",
-           "or all cohorts will be removed during factorial simulation.")
-    }
-  }
+  checkInitialB(P(sim)$initialB, P(sim)$minCohortBiomass)
 
   if (isTRUE(P(sim)$longevityFromSpecies) && suppliedElsewhere("species", sim)) {
     sim$argsForFactorial$longevity <- speciesLongevities(sim$species)
@@ -332,10 +328,6 @@ RunExperiment <- function(speciesTableFactorial, maxBInFactorial,
     maxBInFactorial = maxBInFactorial
   ) |>
     Cache(.cacheExtra = knownDigest, omitArgs = c("speciesTable"))
-
-  if (is.na(initialB)) {
-    initialB <- as.integer(round(maxBInFactorial / 30)) #LANDIS-II BSM default
-  }
 
   cohortData <- factorialCohortData(speciesTableFactorial, speciesEcoregion, initialB = initialB) |>
     Cache(.cacheExtra = knownDigest, omitArgs = c("speciesTable", "speciesEcoregion"))

@@ -150,3 +150,28 @@ speciesLongevities <- function(species) {
   }
   sort(unique(as.integer(round(species$longevity))))
 }
+
+#' Check `initialB` for the factorial
+#'
+#' `NA` is an error: in `Biomass_core` and `Biomass_borealDataPrep` it means start cohorts at `maxANPP`
+#' (legacy LANDIS-II behaviour), which is not appropriate for the factorial.
+#'
+#' @param initialB numeric. Initial cohort biomass at `age = 1`.
+#' @param minCohortBiomass numeric. Cohorts below this biomass are removed.
+#'
+#' @return `invisible(TRUE)`, or an error.
+#' @export
+checkInitialB <- function(initialB, minCohortBiomass) {
+  if (length(initialB) != 1L || is.na(initialB)) {
+    stop("P(sim)$initialB must be a single numeric value; `NA` is not allowed in Biomass_speciesFactorial. ",
+         "Unlike in Biomass_core and Biomass_borealDataPrep, where `NA` starts cohorts at maxANPP ",
+         "(legacy LANDIS-II behaviour), a factorial cohort starting at maxANPP would not follow the ",
+         "growth trajectory of a real cohort, biasing the factorial. Set it to a value greater than ",
+         "P(sim)$minCohortBiomass (default 10).")
+  }
+  if (initialB <= minCohortBiomass) {
+    stop("P(sim)$initialB must be greater than P(sim)$minCohortBiomass ",
+         "or all cohorts will be removed during factorial simulation.")
+  }
+  invisible(TRUE)
+}
