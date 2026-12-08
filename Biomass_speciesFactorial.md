@@ -182,7 +182,7 @@ Summary of user-visible parameters (Table \@ref(tab:moduleParams-Biomass-species
    <td style="text-align:left;"> 10 </td>
    <td style="text-align:left;"> 1 </td>
    <td style="text-align:left;"> NA </td>
-   <td style="text-align:left;"> initial cohort biomass at `age = 1`. If `NA`, will use `maxBInFactorial / 30` akin to the LANDIS-II Biomass Succession default. Must be greater than `P(sim)$minCohortBiomass` </td>
+   <td style="text-align:left;"> initial cohort biomass at `age = 1`. Must be a single non-`NA` value greater than `P(sim)$minCohortBiomass`. `NA` (start at `maxANPP`, as in *Biomass_core* and *Biomass_borealDataPrep*) is an error: a factorial cohort at `maxANPP` would not grow along the same trajectory as a real cohort, and the factorial's growth curves would be biased. </td>
    <td style="text-align:left;"> TRUE </td>
   </tr>
   <tr>
@@ -239,7 +239,7 @@ The module has three events, which all happen at the start of the simulation:
         This can be done without re-running the experiment (`runExperiment = FALSE`) if the files already exist.
 
     Both steps are cached, so re-running the module with the same design does not repeat them.
-    `init` also stops if `initialB` is not greater than `minCohortBiomass`, as all cohorts would be removed.
+    `init` also stops if `initialB` is `NA` (see issue 29) or not greater than `minCohortBiomass`, as all cohorts would be removed.
 
 2.  `plot` -- see [Plotting](#bsppfact-plotting).
 
